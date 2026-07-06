@@ -22,7 +22,7 @@ class Decal
 		this.path = path;
 		this.scale = scale == null ? new Vector(1, 1) : scale.clone();
 		this.rotation = rotation == null ? 0 : OGMO.project.anglesRadians ? rotation : rotation * Calc.DTR;
-		this.values = values == null ? [] : values;
+		this.values = values == null ? [] : [for (value in values) value.clone()];
 		this.origin = origin == null ? new Vector(0.5, 0.5) : origin.clone();
 	}
 

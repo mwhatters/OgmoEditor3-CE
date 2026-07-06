@@ -8,6 +8,8 @@ import electron.renderer.Remote;
 import electron.renderer.IpcRenderer;
 import project.editor.ProjectEditor;
 import project.data.Project;
+import io.FileSystem;
+import modules.decals.DecalLayerTemplate;
 import level.editor.Editor;
 import level.editor.ToolBelt;
 import util.About;
@@ -117,6 +119,20 @@ class Ogmo
 			mouse.y = e.pageY;
 		});
 
+		// Stash the open project/level so a page reload (CMD+R) can restore them.
+		// sessionStorage is cleared when the app quits, so a fresh launch still shows the start page.
+		new JQuery(Browser.window).on("beforeunload", function (e:Event)
+		{
+			if (project != null)
+			{
+				Browser.window.sessionStorage.setItem("reloadState", haxe.Json.stringify({
+					project: project.path,
+					level: (editor.level != null ? editor.level.path : null)
+				}));
+			}
+			else Browser.window.sessionStorage.removeItem("reloadState");
+		});
+
 		IpcRenderer.on("quit", function ()
 		{
 			editor.levelManager.closeAll(function ()
@@ -144,6 +160,46 @@ class Ogmo
 		//Init the toolbelt
 		editor.toolBelt = new ToolBelt();
 		updateWindowTitle();
+
+		restoreSession();
+	}
+
+	// Reopens the project/level that were open before a page reload (CMD+R)
+	function restoreSession():Void
+	{
+		var stored = Browser.window.sessionStorage.getItem("reloadState");
+		if (stored == null) return;
+		Browser.window.sessionStorage.removeItem("reloadState");
+
+		try
+		{
+			var state:Dynamic = haxe.Json.parse(stored);
+			if (state.project == null || !FileSystem.exists(state.project)) return;
+			startPage.onOpenProject(state.project);
+			if (state.level == null) return;
+
+			// Decal textures load asynchronously after the project opens, and levels resolve
+			// decal references against them at load time - so wait for them before opening.
+			var levelPath:String = state.level;
+			var attempts = 0;
+			function openWhenReady():Void
+			{
+				if (project == null) return;
+				attempts++;
+				var ready = true;
+				for (layer in project.layers)
+				{
+					if (Std.is(layer, DecalLayerTemplate) && !(cast layer : DecalLayerTemplate).texturesLoaded) ready = false;
+				}
+				if (ready || attempts > 100) editor.levelManager.open(levelPath);
+				else haxe.Timer.delay(openWhenReady, 50);
+			}
+			openWhenReady();
+		}
+		catch (e:Dynamic)
+		{
+			trace(e);
+		}
 	}
 
 	public function loop(?dt:Float):Void

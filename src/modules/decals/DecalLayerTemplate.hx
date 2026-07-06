@@ -46,6 +46,7 @@ class DecalLayerTemplate extends LayerTemplate
 	public var scaleable:Bool;
 	public var rotatable:Bool;
 	public var doRefresh:Void->Void;
+	public var texturesLoaded:Bool = false;
 
 	var walker:Walker;
 
@@ -83,6 +84,7 @@ class DecalLayerTemplate extends LayerTemplate
 
 	override function projectWasLoaded(project:Project):Void
 	{
+		texturesLoaded = false;
 		files = { name: "root", parent: null, textures: [], subdirs: [] };
 
 		function recursiveAdd(item:Item, parent:Files):Bool
@@ -194,13 +196,16 @@ class DecalLayerTemplate extends LayerTemplate
 				}
 
 				loadTextures(files);
+				texturesLoaded = true;
 				if (doRefresh != null) doRefresh();
 			});
 		}
+		else texturesLoaded = true;
 	}
 
 	override function projectWasUnloaded()
 	{
+		texturesLoaded = false;
 		for (texture in textures) texture.dispose();
 		textures = [];
 		files = { name: "root", parent: null, textures: [], subdirs: [] };
