@@ -1,3 +1,4 @@
+require('./webpack.md4-fix');
 const { spawn } = require('child_process');
 const webpack = require('webpack');
 

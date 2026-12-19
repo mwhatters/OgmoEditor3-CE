@@ -1,3 +1,4 @@
+require('./webpack.md4-fix');
 const CopyPlugin = require('copy-webpack-plugin');
 const CleanWebpackPlugin = require('clean-webpack-plugin');
 
