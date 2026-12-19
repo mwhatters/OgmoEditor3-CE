@@ -100,17 +100,27 @@ class Ogmo
 				case Keys.Y:
 					if (ogmo.ctrl) e.preventDefault();
 				case Keys.Tab:
-					if (popupMode) e.preventDefault();
+					// Tab cycles decal selection in the level editor, so don't let it move focus there.
+					if (popupMode || (!inputFocused && editor != null && editor.active)) e.preventDefault();
 			}
 		});
 
 		new JQuery(Browser.window).keyup(function (e:Dynamic)
 		{
-			if (!popupMode && !inputFocused)
+			// Always clear a held key on release, even if a popup or text field now has
+			// focus; otherwise a key pressed before focusing it stays "held" forever.
+			if (keyCheckMap[e.which])
 			{
 				keyCheckMap[e.which] = false;
 				keyRelease(e.which);
 			}
+		});
+
+		// When the window loses focus (e.g. Cmd+Tab), the matching keyup events never
+		// arrive, so modifiers like Cmd would stay "held" and turn plain keys into shortcuts.
+		new JQuery(Browser.window).on("blur", function (e:Event)
+		{
+			resetKeys();
 		});
 
 		new JQuery(Browser.window).on("mousemove", function (e:Event)
@@ -343,7 +353,7 @@ class Ogmo
 		for (i in 0...ogmo.keyCheckMap.length) if (ogmo.keyCheckMap[i] == true)
 		{
 			ogmo.keyCheckMap[i] = false;
-			ogmo.keyRelease(i+1);
+			ogmo.keyRelease(i);
 		}
 	}
 
@@ -373,7 +383,8 @@ class Ogmo
 
 	function get_inputFocused():Bool
 	{
-		return (new JQuery('input:focus').length > 0 );
+		// A focused text field or text area should get keys, not editor shortcuts.
+		return (new JQuery('input:focus, textarea:focus').length > 0 );
 	}
 
 	function get_execDir()

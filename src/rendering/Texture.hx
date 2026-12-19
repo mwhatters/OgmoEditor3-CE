@@ -77,6 +77,39 @@ class Texture
 		textures = new Map();
 	}
 	
+	/**
+		Alpha (0-255) of the pixel at x,y. Pixel data is read once from the image
+		and cached. Returns 255 if the pixels can't be read, so callers fall back
+		to treating the texture as fully opaque.
+	**/
+	public function getAlphaAt(x:Int, y:Int):Int
+	{
+		if (x < 0 || y < 0 || x >= width || y >= height) return 0;
+		if (alphaData == null && !alphaFailed)
+		{
+			try
+			{
+				var canvas = Browser.document.createCanvasElement();
+				canvas.width = width;
+				canvas.height = height;
+				var ctx = canvas.getContext2d();
+				ctx.drawImage(image, 0, 0);
+				alphaData = ctx.getImageData(0, 0, width, height).data;
+				alphaDataWidth = width;
+			}
+			catch (e:Dynamic)
+			{
+				alphaFailed = true;
+			}
+		}
+		if (alphaData == null) return 255;
+		return alphaData[(y * alphaDataWidth + x) * 4 + 3];
+	}
+
+	var alphaData:js.lib.Uint8ClampedArray = null;
+	var alphaDataWidth:Int = 0;
+	var alphaFailed:Bool = false;
+
 	inline function get_width(): Int return image.width;
 	
 	inline function get_height(): Int return image.height;

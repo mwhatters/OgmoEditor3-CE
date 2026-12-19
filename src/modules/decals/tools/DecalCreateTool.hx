@@ -101,7 +101,8 @@ class DecalCreateTool extends DecalTool
 				EDITOR.level.store("delete decals");
 			}
 
-			layerEditor.remove(hit[hit.length - 1]);
+			// getAt is ordered by click priority, so hit[0] is the visible decal on top.
+			layerEditor.remove(hit[0]);
 			EDITOR.dirty();
 		}
 	}

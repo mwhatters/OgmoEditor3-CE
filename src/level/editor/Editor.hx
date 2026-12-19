@@ -99,6 +99,11 @@ class Editor
 
 			new JQuery(draw.canvas).mousedown(function (e)
 			{
+				// Clicking the level takes focus away from any side-panel field (committing
+				// its value), so keyboard shortcuts work again without clicking elsewhere first.
+				var focused = Browser.document.activeElement;
+				if (focused != null && focused != Browser.document.body) focused.blur();
+
 				if (EDITOR.level != null)
 				{
 					if ((OGMO.keyCheckMap[Keys.Space] && e.which == Keys.MouseLeft) || e.which == Keys.MouseMiddle)

@@ -250,11 +250,37 @@ class LevelManager
 
 	function resolveModifiedLevel():Void
 	{
-		Imports.levelInto(EDITOR.level.path, EDITOR.level);
-		EDITOR.level.unsavedChanges = false;
-		EDITOR.dirty();
-		EDITOR.levelsPanel.refreshLabelsAndIcons();
-		OGMO.updateWindowTitle();
+		var level = EDITOR.level;
+
+		function reload()
+		{
+			Imports.levelInto(level.path, level);
+			level.unsavedChanges = false;
+			EDITOR.dirty();
+			EDITOR.levelsPanel.refreshLabelsAndIcons();
+			OGMO.updateWindowTitle();
+		}
+
+		// Nothing to lose: just pick up the new file.
+		if (!level.unsavedChanges)
+		{
+			reload();
+			return;
+		}
+
+		// There are unsaved edits, so don't throw them away without asking.
+		Popup.open("Level File Modified", "warning", "<span class='monospace'>" + level.displayNameNoStar + "</span> was modified externally, and you have unsaved changes.", ["Reload", "Keep Mine"], function (i)
+		{
+			if (i == 0) reload();
+			else
+			{
+				// Keep the edits, and stop asking until the file changes again.
+				level.lastSavedData = FileSystem.loadString(level.path);
+				level.unsavedChanges = true;
+				EDITOR.levelsPanel.refreshLabelsAndIcons();
+				OGMO.updateWindowTitle();
+			}
+		});
 	}
 
 	public function onGainFocus():Void
@@ -266,7 +292,7 @@ class LevelManager
 				EDITOR.level.deleted = true;
 				EDITOR.level.unsavedChanges = true;
 			}
-			else if (EDITOR.level.externallyModified)
+			else if (EDITOR.level.externallyModified && !OGMO.popupMode)
 				this.resolveModifiedLevel();
 		}
 	}

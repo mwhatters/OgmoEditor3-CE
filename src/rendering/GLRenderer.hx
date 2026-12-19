@@ -37,6 +37,7 @@ class GLRenderer
 	var currentDrawMode: Int = -1;
 	var currentTexture: Texture = null;
 	var lastAlpha: Float;
+	var lastInvert: Float = 0;
 
 	public function new(name: String, canvas: CanvasElement)
 	{
@@ -171,6 +172,17 @@ class GLRenderer
 		}
 	}
 
+	/** Draw textures with inverted colors until turned off again. **/
+	public function setInvert(invert: Bool): Void
+	{
+		var value = invert ? 1.0 : 0.0;
+		if (value != lastInvert)
+		{
+			finishDrawing();
+			lastInvert = value;
+		}
+	}
+
 	function setDrawMode(newMode: Int): Void
 	{
 		if (currentDrawMode != newMode)
@@ -205,6 +217,7 @@ class GLRenderer
 		var shader:Shader = (texture == null ? shapeShader : textureShader);
 		gl.useProgram(shader.program);
 		shader.setUniform1f("alpha", lastAlpha);
+		if (texture != null) shader.setUniform1f("invert", lastInvert);
 
 		// positions
 		{

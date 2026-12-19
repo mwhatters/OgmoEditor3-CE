@@ -28,13 +28,25 @@ class UndoStack
 		redoStates = [];
 	}
 
+	/**
+		Most undo steps kept per level. Each step is a full copy of a layer (or the whole
+		level), so an unbounded history keeps growing in memory over a long session.
+	**/
+	public static inline var MAX_UNDO:Int = 200;
+
+	function pushUndo(state:LevelState):Void
+	{
+		undoStates.push(state);
+		if (undoStates.length > MAX_UNDO) undoStates.splice(0, undoStates.length - MAX_UNDO);
+		redoStates.resize(0);
+	}
+
 	public function store(description:String):Void
 	{
 		description = "<span class='layer'>" + level.currentLayer.template.name + ":</span> " + description;
 
 		var state = fetchLayer(level.currentLayerID, description);
-		undoStates.push(state);
-		redoStates.resize(0);
+		pushUndo(state);
 
 		if (!level.unsavedChanges)
 		{
@@ -47,8 +59,7 @@ class UndoStack
 	public function storeLevelData(description:String):Void
 	{
 		var state = fetchLevelData(description);
-		undoStates.push(state);
-		redoStates.resize(0);
+		pushUndo(state);
 
 		if (!level.unsavedChanges)
 		{
@@ -61,8 +72,7 @@ class UndoStack
 	public function storeFull(freezeRight:Bool, freezeBottom:Bool, description:String):Void
 	{
 		var state = fetchFull(freezeRight, freezeBottom, description);
-		undoStates.push(state);
-		redoStates.resize(0);
+		pushUndo(state);
 
 		if (!level.unsavedChanges)
 		{

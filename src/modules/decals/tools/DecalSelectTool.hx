@@ -13,6 +13,13 @@ class DecalSelectTool extends DecalTool
 	public var end:Vector = new Vector();
 	public var firstChange:Bool = false;
 
+	// Click-again cycling: the stack under the cursor at mouse down, and whether
+	// releasing without dragging should move the selection to the next decal in it.
+	var clickStack:Array<Decal> = [];
+	var cycleOnRelease:Bool = false;
+	// Last cursor position in level space, for Tab cycling.
+	var lastMouse:Vector = null;
+
 	override public function drawOverlay()
 	{
 		if (mode == Select && !start.equals(end))
@@ -28,6 +35,20 @@ class DecalSelectTool extends DecalTool
 
 	override public function onKeyPress(key:Int)
 	{
+		if (key == Keys.Tab && !OGMO.ctrl)
+		{
+			// Tab / Shift+Tab: step the selection through the decals under the cursor.
+			if (mode != None || lastMouse == null) return;
+			var stack = layer.getAt(lastMouse);
+			var next = layerEditor.getCycleTarget(stack, OGMO.shift ? -1 : 1);
+			if (next == null) return;
+			layerEditor.selected = [next];
+			layerEditor.hovered = stack;
+			layerEditor.selectedChanged = true;
+			EDITOR.dirty();
+			return;
+		}
+
 		if (OGMO.ctrl)
 		{
 			if (key == Keys.A)
@@ -40,15 +61,16 @@ class DecalSelectTool extends DecalTool
 			}
 			else if (key == Keys.C)
 			{
+				// Store copies, so later edits to the originals don't change what gets pasted.
 				DecalSelectTool.inClipboard = [];
 				for (decal in layerEditor.selected)
-					DecalSelectTool.inClipboard.push(decal);
+					DecalSelectTool.inClipboard.push(decal.clone());
 			}
 			if (key == Keys.X)
 			{
 				DecalSelectTool.inClipboard = [];
 				for (decal in layerEditor.selected)
-					DecalSelectTool.inClipboard.push(decal);
+					DecalSelectTool.inClipboard.push(decal.clone());
 
 				EDITOR.level.store("cut decals");
 				while (layerEditor.selected.length > 0)
@@ -63,7 +85,7 @@ class DecalSelectTool extends DecalTool
 				layerEditor.selected = [];
 				for (decal in DecalSelectTool.inClipboard)
 				{
-					var clone = new Decal(decal.position.clone(), decal.path, decal.texture, decal.origin.clone(), decal.scale.clone(), decal.rotation, decal.values);
+					var clone = decal.clone();
 					(cast layerEditor.layer:DecalLayer).decals.push(clone);
 					layerEditor.selected.push(clone);
 				}
@@ -77,7 +99,8 @@ class DecalSelectTool extends DecalTool
 				var newSelection:Array<Decal> = [];
 				for (decal in layerEditor.selected)
 				{
-					var clone = new Decal(decal.position.clone().add(new Vector(32, 32)), decal.path, decal.texture, decal.origin.clone(), decal.scale.clone(), decal.rotation, decal.values);
+					var clone = decal.clone();
+					clone.position.add(new Vector(32, 32));
 					(cast layerEditor.layer:DecalLayer).decals.push(clone);
 					newSelection.push(clone);
 				}
@@ -170,8 +193,10 @@ class DecalSelectTool extends DecalTool
 		layerEditor.hovered = [];
 		pos.clone(start);
 		pos.clone(end);
+		cycleOnRelease = false;
 
-		var hit = layer.getFirstAt(pos);
+		clickStack = layer.getAt(pos);
+		var hit = clickStack.length > 0 ? [clickStack[0]] : [];
 		if (hit.length == 0)
 		{
 			mode = Select;
@@ -188,6 +213,13 @@ class DecalSelectTool extends DecalTool
 		// {
 		// 	layerEditor.toggleSelected(hit);
 		// }
+		else if (layerEditor.selected.length == 1 && clickStack.indexOf(layerEditor.selected[0]) >= 0)
+		{
+			// Clicking an already-selected decal: drag moves it, a plain click
+			// (no drag) steps down to the next decal under the cursor on release.
+			cycleOnRelease = clickStack.length > 1;
+			startMove();
+		}
 		else if (layerEditor.selectedContainsAny(hit))
 		{
 			startMove();
@@ -206,7 +238,6 @@ class DecalSelectTool extends DecalTool
 	{
 		mode = Move;
 		firstChange = false;
-		trace(OGMO.ctrl);
 		if (!OGMO.ctrl) {
       layer.snapToGrid(start, start);
     } else {
@@ -240,14 +271,28 @@ class DecalSelectTool extends DecalTool
 		}
 		else if (mode == Move)
 		{
+			if (cycleOnRelease && !firstChange)
+			{
+				var next = layerEditor.getCycleTarget(clickStack);
+				if (next != null)
+				{
+					layerEditor.selected = [next];
+					layerEditor.selectedChanged = true;
+					EDITOR.dirty();
+				}
+			}
 			mode = None;
 			decals = null;
 		}
+		cycleOnRelease = false;
+		clickStack = [];
+		layerEditor.hovered = layer.getAt(pos);
 
 	}
 
 	override public function onMouseMove(pos:Vector)
 	{
+		lastMouse = pos.clone();
 		if (mode == Select || mode == Delete)
 		{
 			pos.clone(end);
